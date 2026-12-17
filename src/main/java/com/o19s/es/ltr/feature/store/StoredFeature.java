@@ -20,6 +20,7 @@ import com.o19s.es.ltr.LtrQueryContext;
 import com.o19s.es.ltr.feature.Feature;
 import com.o19s.es.ltr.feature.FeatureSet;
 import com.o19s.es.template.mustache.MustacheUtils;
+import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.util.Accountable;
 import org.apache.lucene.util.BytesRef;
@@ -40,6 +41,7 @@ import org.elasticsearch.index.query.QueryShardException;
 import org.elasticsearch.index.query.ScriptQueryBuilder;
 import org.elasticsearch.script.Script;
 import org.elasticsearch.script.ScriptType;
+import org.elasticsearch.search.internal.MaxClauseCountQueryVisitor;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -211,7 +213,10 @@ public class StoredFeature implements Feature, Accountable, StorableElement {
         // TODO: verify that this actually works, it does not feel right
         ScriptQueryBuilder builder = new ScriptQueryBuilder(new Script(ScriptType.INLINE, templateLanguage, template, params));
         try {
-            return builder.toQuery(context.getSearchExecutionContext());
+            // The enclosing query builder visits the resulting query with its own visitor: the single-arg toQuery
+            // would charge the request circuit breaker a second time.
+            return builder.toQuery(context.getSearchExecutionContext(),
+                    new MaxClauseCountQueryVisitor(IndexSearcher.getMaxClauseCount()));
         } catch (IOException | ParsingException | IllegalArgumentException e) {
             // wrap common exceptions as well so we can attach the feature's name to the stack
             throw new QueryShardException(context.getSearchExecutionContext(),

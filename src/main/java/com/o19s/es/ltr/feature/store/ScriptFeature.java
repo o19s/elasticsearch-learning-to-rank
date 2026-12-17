@@ -296,7 +296,12 @@ public class ScriptFeature implements Feature {
                     return;
                 }
             }
-            visitor.getSubVisitor(BooleanClause.Occur.SHOULD, this).consumeTerms(this, terms.toArray(new Term[0]));
+            QueryVisitor subVisitor = visitor.getSubVisitor(BooleanClause.Occur.SHOULD, this);
+            if (terms.isEmpty()) {
+                subVisitor.visitLeaf(this);
+            } else {
+                subVisitor.consumeTerms(this, terms.toArray(new Term[0]));
+            }
         }
     }
 

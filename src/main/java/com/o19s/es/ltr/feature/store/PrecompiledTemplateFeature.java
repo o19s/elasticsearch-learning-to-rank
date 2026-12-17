@@ -21,6 +21,7 @@ import com.o19s.es.ltr.LtrQueryContext;
 import com.o19s.es.ltr.feature.Feature;
 import com.o19s.es.ltr.feature.FeatureSet;
 import com.o19s.es.template.mustache.MustacheUtils;
+import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.util.Accountable;
 import org.apache.lucene.util.RamUsageEstimator;
@@ -30,6 +31,7 @@ import org.elasticsearch.xcontent.XContentParser;
 import org.elasticsearch.index.query.QueryBuilder;
 import org.elasticsearch.index.query.QueryShardException;
 import org.elasticsearch.index.query.Rewriteable;
+import org.elasticsearch.search.internal.MaxClauseCountQueryVisitor;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -95,7 +97,10 @@ public class PrecompiledTemplateFeature implements Feature, Accountable {
                     .createParser(context.getSearchExecutionContext().getParserConfig(), query);
             QueryBuilder queryBuilder = parseTopLevelQuery(parser);
             // XXX: QueryShardContext extends QueryRewriteContext (for now)
-            return Rewriteable.rewrite(queryBuilder, context.getSearchExecutionContext()).toQuery(context.getSearchExecutionContext());
+            // The enclosing query builder visits the resulting query with its own visitor: the single-arg toQuery
+            // would charge the request circuit breaker a second time.
+            return Rewriteable.rewrite(queryBuilder, context.getSearchExecutionContext())
+                    .toQuery(context.getSearchExecutionContext(), new MaxClauseCountQueryVisitor(IndexSearcher.getMaxClauseCount()));
         } catch (IOException | ParsingException | IllegalArgumentException e) {
             // wrap common exceptions as well so we can attach the feature's name to the stack
             throw new QueryShardException(context.getSearchExecutionContext(),
