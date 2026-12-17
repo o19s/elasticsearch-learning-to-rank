@@ -284,7 +284,7 @@ public class StoredLtrQueryIT extends BaseIntegrationTest {
                                                 .setQueryWeight(0)
                                                 .setRescoreQueryWeight(1));
 
-                assertResponse(sb, sr -> assertThat(sr.getProfileResults().isEmpty(), Matchers.equalTo(false)));
+                assertResponse(sb, sr -> assertThat(sr.getSearchProfileShardResults().isEmpty(), Matchers.equalTo(false)));
                 // we use only feature4 score and ignore other scores
                 params.put("query", "hello");
                 sb = client().prepareSearch("test_index")
